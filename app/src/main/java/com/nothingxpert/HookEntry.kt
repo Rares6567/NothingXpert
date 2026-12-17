@@ -21,8 +21,10 @@ class HookEntry : IXposedHookLoadPackage, XPrefs.OnPreferenceUpdateListener {
     private val hooks = listOf(
         KeyguardHooks(),
         VolumeHooks(),
+        PlugWakeHooks(),
         SecureFlagHooks(),
         NavbarHooks(),
+        PowerMenuHooks(),
         LauncherHooks(),
         AppLockHooks(),
         NotificationHooks(),
@@ -128,6 +130,9 @@ class HookEntry : IXposedHookLoadPackage, XPrefs.OnPreferenceUpdateListener {
         }
         if (key == SystemHooks.PREF_LOCKSCREEN_FLASHLIGHT_TAP) {
             SystemHooks.refreshLockscreenFlashlightIndication()
+        }
+        if (key == PlugWakeHooks.PREF_NO_WAKE_ON_PLUG) {
+            PlugWakeHooks.refreshFromPrefs()
         }
         if (key == FloatingWindowHooks.PREF_FLOATING_WINDOW_ENABLED ||
             key == FloatingWindowHooks.PREF_FLOATING_WINDOW_SIZE) {

@@ -56,6 +56,38 @@
             android:defaultValue="false"
             app:iconSpaceReserved="false" />
 
+        <com.nothingxpert.ui.preferences.MaterialSwitchPreference
+            android:key="pref_power_menu_hide_emergency"
+            android:title="@string/pref_power_menu_hide_emergency_title"
+            android:summaryOn="@string/pref_power_menu_hide_emergency_summary"
+            android:summaryOff="@string/pref_power_menu_hide_emergency_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <com.nothingxpert.ui.preferences.MaterialSwitchPreference
+            android:key="pref_power_menu_hide_airplane"
+            android:title="@string/pref_power_menu_hide_airplane_title"
+            android:summaryOn="@string/pref_power_menu_hide_airplane_summary"
+            android:summaryOff="@string/pref_power_menu_hide_airplane_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <com.nothingxpert.ui.preferences.MaterialSwitchPreference
+            android:key="pref_power_menu_hide_lockdown"
+            android:title="@string/pref_power_menu_hide_lockdown_title"
+            android:summaryOn="@string/pref_power_menu_hide_lockdown_summary"
+            android:summaryOff="@string/pref_power_menu_hide_lockdown_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <com.nothingxpert.ui.preferences.MaterialSwitchPreference
+            android:key="pref_no_wake_on_plug"
+            android:title="@string/pref_no_wake_on_plug_title"
+            android:summaryOn="@string/pref_no_wake_on_plug_summary"
+            android:summaryOff="@string/pref_no_wake_on_plug_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
     </com.nothingxpert.ui.preferences.MaterialPreferenceCategory>
 
 	<com.nothingxpert.ui.preferences.MaterialPreferenceCategory
