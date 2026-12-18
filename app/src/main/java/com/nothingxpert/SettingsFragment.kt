@@ -206,7 +206,24 @@ class SettingsFragment : BasePreferenceFragment(), SharedPreferences.OnSharedPre
         // Method 1: ask WallpaperManager for the same bitmap/crop SystemUI uses.
         listOf(WallpaperManager.FLAG_LOCK, WallpaperManager.FLAG_SYSTEM).forEach { which ->
             tryLoadManagedWallpaperBitmap(wallpaperManager, which)?.let {
-                return matchBitmapToDisplay(ctx, it)
+                // Keep the full frame: the hook crops it with the wallpaper offsets at
+                // display time, exactly like the wallpaper itself.
+                return normalizeBitmapForProcessing(it)
+            }
+            try {
+                wallpaperManager.getDrawable(which)?.let { drawable ->
+                    val w = drawable.intrinsicWidth
+                    val h = drawable.intrinsicHeight
+                    if (w > 0 && h > 0) {
+                        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        drawable.setBounds(0, 0, w, h)
+                        drawable.draw(android.graphics.Canvas(bitmap))
+                        Log.d("NothingXpert", "Got wallpaper via getDrawable($which) ${w}x$h")
+                        return normalizeBitmapForProcessing(bitmap)
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.d("NothingXpert", "getDrawable($which) failed: ${e.message}")
             }
         }
 
@@ -231,10 +248,10 @@ class SettingsFragment : BasePreferenceFragment(), SharedPreferences.OnSharedPre
                     if (tmp.exists() && tmp.length() > 0) {
                         val bitmap = android.graphics.BitmapFactory.decodeFile(tmp.absolutePath)
                         tmp.delete()
-                        if (bitmap != null) {
-                            Log.d("NothingXpert", "Got wallpaper via root file: $src")
-                            return matchBitmapToDisplay(ctx, normalizeBitmapForProcessing(bitmap))
-                        }
+                    if (bitmap != null) {
+                        Log.d("NothingXpert", "Got wallpaper via root file: $src")
+                        return normalizeBitmapForProcessing(bitmap)
+                    }
                     } else {
                         tmp.delete()
                     }
