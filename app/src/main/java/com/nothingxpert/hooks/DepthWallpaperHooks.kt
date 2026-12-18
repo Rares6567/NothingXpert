@@ -603,7 +603,7 @@ class DepthWallpaperHooks : BaseHook() {
     }
 
     private fun hookWallpaperCanvasCapture(lpparam: XC_LoadPackage.LoadPackageParam) {
-        safeHook("ImageWallpaper.CanvasEngine.drawFrameOnCanvas") {
+        hookWithRetry("ImageWallpaper.CanvasEngine.drawFrameOnCanvas") {
             XposedHelpers.findAndHookMethod(
                 "com.android.systemui.wallpapers.ImageWallpaper\$CanvasEngine",
                 lpparam.classLoader,
@@ -628,7 +628,7 @@ class DepthWallpaperHooks : BaseHook() {
     }
 
     private fun hookWallpaperOffsets(lpparam: XC_LoadPackage.LoadPackageParam) {
-        safeHook("ImageWallpaper.CanvasEngine.onOffsetsChanged") {
+        hookWithRetry("ImageWallpaper.CanvasEngine.onOffsetsChanged") {
             XposedHelpers.findAndHookMethod(
                 "com.android.systemui.wallpapers.ImageWallpaper\$CanvasEngine",
                 lpparam.classLoader,
@@ -683,6 +683,30 @@ class DepthWallpaperHooks : BaseHook() {
         }
     }
 
+    /**
+     * SystemUI classes are not always loadable when the module installs its hooks;
+     * retry on the main looper until the class is available.
+     */
+    private fun hookWithRetry(
+        description: String,
+        attempts: Int = 15,
+        delayMs: Long = 2_000L,
+        block: () -> Unit
+    ) {
+        try {
+            block()
+            log("$description installed")
+        } catch (t: Throwable) {
+            if (attempts <= 1) {
+                log("$description failed: $t")
+                return
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                hookWithRetry(description, attempts - 1, delayMs, block)
+            }, delayMs)
+        }
+    }
+
     private fun maybeCacheRenderedWallpaper(bitmap: Bitmap, sourceFlag: Int) {
         val now = SystemClock.uptimeMillis()
         val signature = listOf(
@@ -728,49 +752,7 @@ class DepthWallpaperHooks : BaseHook() {
     }
 
     private fun renderWallpaperBitmapToDisplay(bitmap: Bitmap): Bitmap? {
-        val ctx = systemUiContext ?: return null
-        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return null
-        val bounds = wm.currentWindowMetrics.bounds
-        val displayWidth = bounds.width().coerceAtLeast(1)
-        val displayHeight = bounds.height().coerceAtLeast(1)
-
-        val ratioW = displayWidth.toFloat() / bitmap.width.toFloat()
-        val ratioH = displayHeight.toFloat() / bitmap.height.toFloat()
-        val scale = maxOf(ratioW, ratioH)
-
-        val desiredWidth = Math.round(scale * bitmap.width).coerceAtLeast(1)
-        val desiredHeight = Math.round(scale * bitmap.height).coerceAtLeast(1)
-        val scaledBitmap = Bitmap.createScaledBitmap(bitmap, desiredWidth, desiredHeight, true)
-
-        val horizontalOverflow = (desiredWidth - displayWidth).coerceAtLeast(0)
-        val verticalOverflow = (desiredHeight - displayHeight).coerceAtLeast(0)
-        val xPixelShift = Math.round(
-            horizontalOverflow * sanitizeWallpaperOffset(currentWallpaperXOffset)
-        ).coerceIn(0, horizontalOverflow)
-        val yPixelShift = Math.round(
-            verticalOverflow * sanitizeWallpaperOffset(currentWallpaperYOffset)
-        ).coerceIn(0, verticalOverflow)
-
-        val croppedBitmap = Bitmap.createBitmap(
-            scaledBitmap,
-            xPixelShift,
-            yPixelShift,
-            displayWidth.coerceAtMost(scaledBitmap.width - xPixelShift),
-            displayHeight.coerceAtMost(scaledBitmap.height - yPixelShift)
-        )
-
-        if (croppedBitmap != scaledBitmap && scaledBitmap != bitmap && !scaledBitmap.isRecycled) {
-            scaledBitmap.recycle()
-        }
-
-        return croppedBitmap
-    }
-
-    private fun sanitizeWallpaperOffset(value: Float?): Float {
-        if (value == null || value.isNaN() || value.isInfinite()) {
-            return DEFAULT_WALLPAPER_OFFSET
-        }
-        return value.coerceIn(0f, 1f)
+        return cropBitmapToDisplay(bitmap, currentWallpaperXOffset, currentWallpaperYOffset)
     }
 
     private fun offsetSignatureValue(value: Float): Int {
@@ -1386,17 +1368,62 @@ class DepthWallpaperHooks : BaseHook() {
         }
 
         fun resizeBitmapToDisplay(bitmap: Bitmap): Bitmap {
+            return cropBitmapToDisplay(bitmap, currentWallpaperXOffset, currentWallpaperYOffset)
+        }
+
+        private fun sanitizeWallpaperOffset(value: Float?): Float {
+            if (value == null || value.isNaN() || value.isInfinite()) {
+                return DEFAULT_WALLPAPER_OFFSET
+            }
+            return value.coerceIn(0f, 1f)
+        }
+
+        /**
+         * Scales [bitmap] preserving its aspect ratio and center-crops it to the display
+         * using the same offsets SystemUI applies to the wallpaper, so a subject cut out
+         * of the full wallpaper lines up with what is drawn behind it.
+         */
+        fun cropBitmapToDisplay(bitmap: Bitmap, xOffset: Float, yOffset: Float): Bitmap {
             val ctx = systemUiContext ?: return bitmap
             val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return bitmap
             val bounds: Rect = wm.currentWindowMetrics.bounds
-            val screenW = bounds.width().coerceAtLeast(1)
-            val screenH = bounds.height().coerceAtLeast(1)
+            val displayWidth = bounds.width().coerceAtLeast(1)
+            val displayHeight = bounds.height().coerceAtLeast(1)
 
-            if (bitmap.width == screenW && bitmap.height == screenH) {
+            if (bitmap.width == displayWidth && bitmap.height == displayHeight) {
                 return bitmap
             }
 
-            return Bitmap.createScaledBitmap(bitmap, screenW, screenH, true)
+            val scale = maxOf(
+                displayWidth.toFloat() / bitmap.width.toFloat(),
+                displayHeight.toFloat() / bitmap.height.toFloat()
+            )
+            val desiredWidth = Math.round(scale * bitmap.width).coerceAtLeast(1)
+            val desiredHeight = Math.round(scale * bitmap.height).coerceAtLeast(1)
+            val scaledBitmap = Bitmap.createScaledBitmap(bitmap, desiredWidth, desiredHeight, true)
+
+            val horizontalOverflow = (desiredWidth - displayWidth).coerceAtLeast(0)
+            val verticalOverflow = (desiredHeight - displayHeight).coerceAtLeast(0)
+            val xPixelShift = Math.round(
+                horizontalOverflow * sanitizeWallpaperOffset(xOffset)
+            ).coerceIn(0, horizontalOverflow)
+            val yPixelShift = Math.round(
+                verticalOverflow * sanitizeWallpaperOffset(yOffset)
+            ).coerceIn(0, verticalOverflow)
+
+            val croppedBitmap = Bitmap.createBitmap(
+                scaledBitmap,
+                xPixelShift,
+                yPixelShift,
+                displayWidth.coerceAtMost(scaledBitmap.width - xPixelShift),
+                displayHeight.coerceAtMost(scaledBitmap.height - yPixelShift)
+            )
+
+            if (croppedBitmap != scaledBitmap && scaledBitmap != bitmap && !scaledBitmap.isRecycled) {
+                scaledBitmap.recycle()
+            }
+
+            return croppedBitmap
         }
     }
 }
