@@ -30,6 +30,14 @@
     <string name="pref_hide_ime_bar_summary">Remove the globe/arrow strip above the keyboard</string>
     <string name="pref_expand_community_widget_limit_title">Raise community widget limit</string>
     <string name="pref_expand_community_widget_limit_summary">Let Nothing Launcher allow up to 20 community widgets</string>
+    <string name="pref_power_menu_hide_emergency_title">Hide emergency call from power menu</string>
+    <string name="pref_power_menu_hide_emergency_summary">Remove the emergency dialer entry from the power button menu</string>
+    <string name="pref_power_menu_hide_airplane_title">Hide airplane mode from power menu</string>
+    <string name="pref_power_menu_hide_airplane_summary">Remove the airplane mode toggle from the power button menu</string>
+    <string name="pref_power_menu_hide_lockdown_title">Hide lockdown from power menu</string>
+    <string name="pref_power_menu_hide_lockdown_summary">Remove the lockdown entry from the power button menu</string>
+    <string name="pref_no_wake_on_plug_title">Don\'t wake screen on charger plug/unplug</string>
+    <string name="pref_no_wake_on_plug_summary">Keep the screen off when the charging cable is connected or disconnected</string>
     <string name="pref_double_tap_wake_title">Double tap to wake</string>
     <string name="pref_double_tap_wake_summary">Disable single tap to wake and require double tap</string>
     <string name="app_lock_title">App Lock</string>
